@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salones Casa Olivo</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{--beige:#efe6d3;--papel:#f8f3e8;--cafe:#4a3626;--cafe2:#7a6350;--olivo:#5f6334;--olivo2:#4a4d27;--linea:#d6c9b0;--error:#8f3b2a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--beige);color:var(--cafe);font:400 16px/1.6 Jost,sans-serif}
+h1,h2,h3{font-family:'Cormorant Garamond',serif;font-weight:500;margin:0}
+h1{font-size:2.6rem;letter-spacing:.01em} h2{font-size:1.9rem;margin-bottom:1rem} h3{font-size:1.4rem}
+header{display:flex;justify-content:space-between;align-items:center;padding:1.2rem 2rem;border-bottom:1px solid var(--linea);background:var(--papel)}
+header .logo{font:italic 600 1.6rem 'Cormorant Garamond',serif;color:var(--olivo)}
+main{max-width:1000px;margin:0 auto;padding:2rem 1.2rem 4rem}
+section{margin-bottom:3.2rem}
+.login{max-width:380px;margin:12vh auto;background:var(--papel);padding:2.4rem;border:1px solid var(--linea);border-radius:4px}
+.login p{color:var(--cafe2);margin:.3rem 0 1.4rem}
+input,select,textarea{width:100%;padding:.65rem .8rem;margin-bottom:.8rem;border:1px solid var(--linea);background:#fffdf7;color:var(--cafe);font:inherit;border-radius:3px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--olivo);outline-offset:1px}
+label{display:block;font-size:.9rem;color:var(--cafe2);margin-bottom:.2rem}
+button{font:500 .95rem Jost,sans-serif;padding:.6rem 1.2rem;border:1px solid var(--olivo);background:var(--olivo);color:#fffdf7;border-radius:3px;cursor:pointer;transition:background .2s}
+button:hover{background:var(--olivo2)}
+button.sec{background:transparent;color:var(--olivo)} button.sec:hover{background:#e6e0c8}
+button.del{background:transparent;color:var(--error);border-color:var(--error)} button.del:hover{background:#f1ddd6}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:1.2rem}
+.card{background:var(--papel);border:1px solid var(--linea);padding:1.4rem;border-radius:4px}
+.card p{margin:.4rem 0;color:var(--cafe2)} .precio{font:600 1.3rem 'Cormorant Garamond',serif;color:var(--olivo)}
+.chip{display:inline-block;font-size:.8rem;padding:.1rem .6rem;margin:.15rem .2rem .15rem 0;border:1px solid var(--linea);border-radius:20px}
+.acciones{display:flex;gap:.5rem;margin-top:.8rem}
+.fila{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.8rem}
+.tabla{width:100%;border-collapse:collapse;background:var(--papel)}
+.tabla th,.tabla td{text-align:left;padding:.7rem .8rem;border-bottom:1px solid var(--linea);font-size:.94rem}
+.tabla th{font-weight:500;color:var(--cafe2)} .tabla select{margin:0;padding:.3rem}
+.scroll{overflow-x:auto}
+ul.act{list-style:none;padding:0;margin:0} ul.act li{padding:.6rem 0;border-bottom:1px solid var(--linea)} ul.act small{color:var(--cafe2)}
+.vacio{color:var(--cafe2);font-style:italic}
+#toast{position:fixed;bottom:1.4rem;left:50%;transform:translateX(-50%);background:var(--cafe);color:#fffdf7;padding:.7rem 1.3rem;border-radius:3px;opacity:0;pointer-events:none;transition:opacity .3s}
+#toast.on{opacity:1} #toast.err{background:var(--error)}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div id="login" class="login">
+  <h1>Casa Olivo</h1>
+  <p>Reserva el salón para tu próximo evento.</p>
+  <label for="email">Correo</label><input id="email" type="email" autocomplete="email">
+  <label for="pass">Contraseña</label><input id="pass" type="password" autocomplete="current-password">
+  <div class="acciones"><button onclick="entrar(false)">Iniciar sesión</button><button class="sec" onclick="entrar(true)">Crear cuenta</button></div>
+</div>
+
+<div id="app" class="hide">
+  <header><span class="logo">Casa Olivo</span><span><span id="quien"></span> <button class="sec" onclick="salir()">Cerrar sesión</button></span></header>
+  <main>
+    <section>
+      <h2>Salones</h2>
+      <div id="formSalon" class="card hide" style="margin-bottom:1.2rem">
+        <h3 id="tituloSalon">Nuevo salón</h3><br>
+        <input type="hidden" id="s_id">
+        <div class="fila">
+          <div><label>Nombre</label><input id="s_nombre"></div>
+          <div><label>Capacidad (personas)</label><input id="s_cap" type="number" min="1"></div>
+          <div><label>Precio por hora</label><input id="s_precio" type="number" min="0"></div>
+        </div>
+        <label>Descripción</label><textarea id="s_desc" rows="2"></textarea>
+        <label>Amenidades (separadas por coma)</label><input id="s_amen" placeholder="jardín, cocina, estacionamiento">
+        <div class="acciones"><button onclick="guardarSalon()">Guardar salón</button><button class="sec" onclick="limpiarSalon()">Cancelar</button></div>
+      </div>
+      <div id="salones" class="grid"></div>
+    </section>
+
+    <section>
+      <h2>Reservar</h2>
+      <div class="card"><div class="fila">
+        <div><label>Salón</label><select id="r_salon"></select></div>
+        <div><label>Inicio</label><input id="r_ini" type="datetime-local"></div>
+        <div><label>Fin</label><input id="r_fin" type="datetime-local"></div>
+      </div><button onclick="reservar()">Reservar salón</button></div>
+    </section>
+
+    <section>
+      <h2>Reservaciones</h2>
+      <div class="scroll"><table class="tabla"><thead><tr><th>Salón</th><th>Cliente</th><th>Fecha</th><th>Total</th><th>Estado</th><th></th></tr></thead><tbody id="reservas"></tbody></table></div>
+    </section>
+
+    <section><h2>Actividad reciente</h2><ul id="actividad" class="act"></ul></section>
+  </main>
+</div>
+<div id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+// La URL y la anon key de Supabase se leen de server/.env (ruta /api/config). No hay nada que editar aquí.
+let sb, token, me, salones = [];
+const $ = id => document.getElementById(id);
+const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const dinero = n => '$' + Number(n || 0).toLocaleString('es-MX');
+const fecha = f => new Date(f).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
+
+function aviso(m, err) { const t = $('toast'); t.textContent = m; t.className = 'on' + (err ? ' err' : ''); setTimeout(() => t.className = '', 3200); }
+async function api(ruta, metodo = 'GET', cuerpo) {
+  const r = await fetch('/api' + ruta, { method: metodo, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: cuerpo ? JSON.stringify(cuerpo) : undefined });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Ocurrió un error');
+  return d;
+}
+const intentar = async f => { try { await f(); } catch (e) { aviso(e.message, true); } };
+
+async function iniciar() {
+  const c = await (await fetch('/api/config')).json();
+  sb = supabase.createClient(c.url, c.anonKey);
+  sb.auth.onAuthStateChange((_, s) => { if (s) token = s.access_token; });
+  const { data } = await sb.auth.getSession();
+  if (data.session) abrir(data.session);
+}
+function entrar(nuevo) {
+  intentar(async () => {
+    const cred = { email: $('email').value, password: $('pass').value };
+    const { data, error } = nuevo ? await sb.auth.signUp(cred) : await sb.auth.signInWithPassword(cred);
+    if (error) throw error;
+    if (!data.session) return aviso('Cuenta creada. Confirma tu correo para continuar.');
+    abrir(data.session);
+  });
+}
+async function salir() { await sb.auth.signOut(); location.reload(); }
+
+function abrir(sesion) {
+  token = sesion.access_token;
+  intentar(async () => {
+    me = await api('/me');
+    $('login').classList.add('hide'); $('app').classList.remove('hide');
+    $('quien').textContent = `${me.nombre} (${me.rol}) `;
+    $('formSalon').classList.toggle('hide', me.rol !== 'admin');
+    cargar();
+  });
+}
+const cargar = () => intentar(async () => { await cargarSalones(); await Promise.all([cargarReservas(), cargarActividad()]); });
+
+/* ---- Salones ---- */
+async function cargarSalones() {
+  salones = await api('/salones');
+  $('r_salon').innerHTML = salones.map(s => `<option value="${s.id}">${esc(s.nombre)}</option>`).join('');
+  $('salones').innerHTML = salones.length ? salones.map(s => `
+    <article class="card"><h3>${esc(s.nombre)}</h3>
+      <p>Hasta ${s.capacidad} personas</p><p class="precio">${dinero(s.precio_hora)} por hora</p>
+      <p>${esc(s.perfil.descripcion)}</p>
+      <div>${(s.perfil.amenidades || []).map(a => `<span class="chip">${esc(a)}</span>`).join('')}</div>
+      ${me.rol === 'admin' ? `<div class="acciones"><button class="sec" onclick="editarSalon('${s.id}')">Editar</button><button class="del" onclick="borrarSalon('${s.id}')">Eliminar</button></div>` : ''}
+    </article>`).join('') : '<p class="vacio">Aún no hay salones. Crea el primero con el formulario.</p>';
+}
+function guardarSalon() {
+  intentar(async () => {
+    const id = $('s_id').value;
+    const cuerpo = { nombre: $('s_nombre').value, capacidad: +$('s_cap').value, precio_hora: +$('s_precio').value,
+      descripcion: $('s_desc').value, amenidades: $('s_amen').value.split(',').map(x => x.trim()).filter(Boolean) };
+    await api(id ? '/salones/' + id : '/salones', id ? 'PUT' : 'POST', cuerpo);
+    aviso(id ? 'Salón actualizado' : 'Salón creado'); limpiarSalon(); cargar();
+  });
+}
+function editarSalon(id) {
+  const s = salones.find(x => x.id === id);
+  $('s_id').value = id; $('s_nombre').value = s.nombre; $('s_cap').value = s.capacidad; $('s_precio').value = s.precio_hora;
+  $('s_desc').value = s.perfil.descripcion || ''; $('s_amen').value = (s.perfil.amenidades || []).join(', ');
+  $('tituloSalon').textContent = 'Editar salón'; $('formSalon').scrollIntoView({ behavior: 'smooth' });
+}
+function limpiarSalon() { ['s_id','s_nombre','s_cap','s_precio','s_desc','s_amen'].forEach(i => $(i).value = ''); $('tituloSalon').textContent = 'Nuevo salón'; }
+function borrarSalon(id) { if (confirm('¿Eliminar este salón?')) intentar(async () => { await api('/salones/' + id, 'DELETE'); aviso('Salón eliminado'); cargar(); }); }
+
+/* ---- Reservaciones ---- */
+async function cargarReservas() {
+  const rs = await api('/reservaciones'), staff = me.rol !== 'cliente';
+  $('reservas').innerHTML = rs.length ? rs.map(r => `<tr>
+    <td>${esc(r.salones?.nombre)}</td><td>${esc(r.usuarios?.nombre)}</td><td>${fecha(r.fecha_inicio)}</td><td>${dinero(r.total)}</td>
+    <td>${staff ? `<select onchange="cambiarEstado('${r.id}', this.value)">${['pendiente','confirmada','cancelada'].map(e => `<option ${e === r.estado ? 'selected' : ''}>${e}</option>`).join('')}</select>` : esc(r.estado)}</td>
+    <td><button class="del" onclick="borrarReserva('${r.id}')">Eliminar</button></td></tr>`).join('')
+    : '<tr><td colspan="6" class="vacio">Todavía no hay reservaciones.</td></tr>';
+}
+function reservar() {
+  intentar(async () => {
+    const ini = $('r_ini').value, fin = $('r_fin').value;
+    if (!$('r_salon').value || !ini || !fin) throw new Error('Elige un salón, la fecha de inicio y la de fin');
+    await api('/reservaciones', 'POST', { salon_id: $('r_salon').value, fecha_inicio: new Date(ini).toISOString(), fecha_fin: new Date(fin).toISOString() });
+    aviso('Reservación registrada'); cargar();
+  });
+}
+const cambiarEstado = (id, estado) => intentar(async () => { await api('/reservaciones/' + id, 'PUT', { estado }); aviso('Estado actualizado'); cargar(); });
+function borrarReserva(id) { if (confirm('¿Eliminar esta reservación?')) intentar(async () => { await api('/reservaciones/' + id, 'DELETE'); aviso('Reservación eliminada'); cargar(); }); }
+
+/* ---- Actividad (Firestore) ---- */
+async function cargarActividad() {
+  const a = await api('/actividad');
+  $('actividad').innerHTML = a.length ? a.map(x => `<li>${esc(x.mensaje)}<br><small>${fecha(x.fecha)}</small></li>`).join('') : '<li class="vacio">Sin actividad por ahora.</li>';
+}
+iniciar();
+</script>
+</body>
+</html>

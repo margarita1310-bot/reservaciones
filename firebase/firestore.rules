@@ -1,0 +1,8 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Todo el acceso directo desde el navegador queda bloqueado.
+    // La API usa Firebase Admin SDK (con credenciales de servicio) y aplica los roles.
+    match /{document=**} { allow read, write: if false; }
+  }
+}
