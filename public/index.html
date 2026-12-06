@@ -65,6 +65,16 @@ ul.act{list-style:none;padding:0;margin:0} ul.act li{padding:.6rem 0;border-bott
           <div><label>Capacidad (personas)</label><input id="s_cap" type="number" min="1"></div>
           <div><label>Precio por hora</label><input id="s_precio" type="number" min="0"></div>
         </div>
+        <div class="fila">
+          <div><label>Hora límite</label><input id="s_hora" type="time" value="02:00"></div>
+          <div><label>Permite alcohol</label><select id="s_alc"><option value="si">Sí</option><option value="no">No</option></select></div>
+          <div><label>Permite mascotas</label><select id="s_masc"><option value="no">No</option><option value="si">Sí</option></select></div>
+        </div>
+        <div class="fila">
+          <div><label>Dirección</label><input id="s_dir"></div>
+          <div><label>Latitud</label><input id="s_lat" type="number" step="any"></div>
+          <div><label>Longitud</label><input id="s_lng" type="number" step="any"></div>
+        </div>
         <label>Descripción</label><textarea id="s_desc" rows="2"></textarea>
         <label>Amenidades (separadas por coma)</label><input id="s_amen" placeholder="jardín, cocina, estacionamiento">
         <div class="acciones"><button onclick="guardarSalon()">Guardar salón</button><button class="sec" onclick="limpiarSalon()">Cancelar</button></div>
@@ -147,6 +157,8 @@ async function cargarSalones() {
     <article class="card"><h3>${esc(s.nombre)}</h3>
       <p>Hasta ${s.capacidad} personas</p><p class="precio">${dinero(s.precio_hora)} por hora</p>
       <p>${esc(s.perfil.descripcion)}</p>
+      ${s.perfil.ubicacion?.direccion ? `<p>${esc(s.perfil.ubicacion.direccion)}</p>` : ''}
+      ${s.perfil.reglas ? `<p>Hasta las ${esc(s.perfil.reglas.hora_limite)} · ${s.perfil.reglas.permite_alcohol ? 'con alcohol' : 'sin alcohol'} · ${s.perfil.reglas.mascotas ? 'acepta mascotas' : 'sin mascotas'}</p>` : ''}
       <div>${(s.perfil.amenidades || []).map(a => `<span class="chip">${esc(a)}</span>`).join('')}</div>
       ${me.rol === 'admin' ? `<div class="acciones"><button class="sec" onclick="editarSalon('${s.id}')">Editar</button><button class="del" onclick="borrarSalon('${s.id}')">Eliminar</button></div>` : ''}
     </article>`).join('') : '<p class="vacio">Aún no hay salones. Crea el primero con el formulario.</p>';
@@ -155,7 +167,9 @@ function guardarSalon() {
   intentar(async () => {
     const id = $('s_id').value;
     const cuerpo = { nombre: $('s_nombre').value, capacidad: +$('s_cap').value, precio_hora: +$('s_precio').value,
-      descripcion: $('s_desc').value, amenidades: $('s_amen').value.split(',').map(x => x.trim()).filter(Boolean) };
+      descripcion: $('s_desc').value, amenidades: $('s_amen').value.split(',').map(x => x.trim()).filter(Boolean),
+      reglas: { hora_limite: $('s_hora').value, permite_alcohol: $('s_alc').value === 'si', mascotas: $('s_masc').value === 'si' },
+      ubicacion: { direccion: $('s_dir').value, lat: parseFloat($('s_lat').value) || null, lng: parseFloat($('s_lng').value) || null } };
     await api(id ? '/salones/' + id : '/salones', id ? 'PUT' : 'POST', cuerpo);
     aviso(id ? 'Salón actualizado' : 'Salón creado'); limpiarSalon(); cargar();
   });
@@ -164,9 +178,12 @@ function editarSalon(id) {
   const s = salones.find(x => x.id === id);
   $('s_id').value = id; $('s_nombre').value = s.nombre; $('s_cap').value = s.capacidad; $('s_precio').value = s.precio_hora;
   $('s_desc').value = s.perfil.descripcion || ''; $('s_amen').value = (s.perfil.amenidades || []).join(', ');
+  const r = s.perfil.reglas || {}, u = s.perfil.ubicacion || {};
+  $('s_hora').value = r.hora_limite || '02:00'; $('s_alc').value = r.permite_alcohol === false ? 'no' : 'si'; $('s_masc').value = r.mascotas ? 'si' : 'no';
+  $('s_dir').value = u.direccion || ''; $('s_lat').value = u.lat ?? ''; $('s_lng').value = u.lng ?? '';
   $('tituloSalon').textContent = 'Editar salón'; $('formSalon').scrollIntoView({ behavior: 'smooth' });
 }
-function limpiarSalon() { ['s_id','s_nombre','s_cap','s_precio','s_desc','s_amen'].forEach(i => $(i).value = ''); $('tituloSalon').textContent = 'Nuevo salón'; }
+function limpiarSalon() { ['s_id','s_nombre','s_cap','s_precio','s_desc','s_amen','s_dir','s_lat','s_lng'].forEach(i => $(i).value = ''); $('s_hora').value = '02:00'; $('s_alc').value = 'si'; $('s_masc').value = 'no'; $('tituloSalon').textContent = 'Nuevo salón'; }
 function borrarSalon(id) { if (confirm('¿Eliminar este salón?')) intentar(async () => { await api('/salones/' + id, 'DELETE'); aviso('Salón eliminado'); cargar(); }); }
 
 /* ---- Reservaciones ---- */
@@ -192,7 +209,7 @@ function borrarReserva(id) { if (confirm('¿Eliminar esta reservación?')) inten
 /* ---- Actividad (Firestore) ---- */
 async function cargarActividad() {
   const a = await api('/actividad');
-  $('actividad').innerHTML = a.length ? a.map(x => `<li>${esc(x.mensaje)}<br><small>${fecha(x.fecha)}</small></li>`).join('') : '<li class="vacio">Sin actividad por ahora.</li>';
+  $('actividad').innerHTML = a.length ? a.map(x => `<li>${esc(x.mensaje)}<br><small>${x.detalle?.salon ? esc(x.detalle.salon) + ' · ' : ''}${fecha(x.fecha)}</small></li>`).join('') : '<li class="vacio">Sin actividad por ahora.</li>';
 }
 iniciar();
 </script>

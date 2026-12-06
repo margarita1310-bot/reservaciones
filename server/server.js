@@ -8,6 +8,8 @@ const admin = require('firebase-admin');
 // 1) SUPABASE (SQL): URL y service_role key
 const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 // 2) FIREBASE (NoSQL): archivo JSON de la cuenta de servicio
+// En la nube (Render): pega el contenido completo del JSON en la variable FIREBASE_SERVICE_ACCOUNT_JSON.
+// En tu computadora: usa el archivo indicado en FIREBASE_SERVICE_ACCOUNT.
 const firebaseKey = process.env.FIREBASE_SERVICE_ACCOUNT_JSON
   ? JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON)
   : require(path.resolve(__dirname, process.env.FIREBASE_SERVICE_ACCOUNT));
@@ -37,8 +39,8 @@ async function auth(req, res, next) {
 const role = (...r) => (q, s, n) => (r.includes(q.user.rol) ? n() : s.status(403).json({ error: 'Tu rol no tiene permiso para esta acción' }));
 const staff = role('admin', 'empleado'), soloAdmin = role('admin');
 
-const notify = (usuario_id, tipo, reservacion_id, mensaje) =>
-  db.collection('notificaciones_y_actividad').add({ usuario_id, tipo, reservacion_id, mensaje, fecha: new Date().toISOString() });
+const notify = (usuario_id, tipo, reservacion_id, mensaje, detalle = {}) =>
+  db.collection('notificaciones_y_actividad').add({ usuario_id, tipo, reservacion_id, mensaje, detalle, fecha: new Date().toISOString() });
 
 app.get('/api/config', (q, s) => s.json({ url: process.env.SUPABASE_URL, anonKey: process.env.SUPABASE_ANON_KEY }));
 app.get('/api/me', auth, (q, s) => s.json(q.user));
@@ -51,18 +53,18 @@ app.get('/api/salones', auth, wrap(async (q, s) => {
   s.json(data.map((x, i) => ({ ...x, perfil: docs[i].exists ? docs[i].data() : {} })));
 }));
 app.post('/api/salones', auth, soloAdmin, wrap(async (q, s) => {
-  const { nombre, capacidad, precio_hora, descripcion, amenidades } = q.body;
+  const { nombre, capacidad, precio_hora, descripcion, amenidades, reglas, ubicacion } = q.body;
   const { data, error } = await sb.from('salones').insert({ nombre, capacidad, precio_hora }).select().single();
   if (error) throw error;
-  try { await db.collection('perfiles_salon').doc(data.id).set({ salon_id: data.id, descripcion, amenidades, actualizado_en: new Date().toISOString() }); }
+  try { await db.collection('perfiles_salon').doc(data.id).set({ salon_id: data.id, descripcion, amenidades, reglas, ubicacion, actualizado_en: new Date().toISOString() }); }
   catch (e) { await sb.from('salones').delete().eq('id', data.id); throw e; } // revierte SQL si falla NoSQL
   s.json(data);
 }));
 app.put('/api/salones/:id', auth, soloAdmin, wrap(async (q, s) => {
-  const { nombre, capacidad, precio_hora, descripcion, amenidades } = q.body;
+  const { nombre, capacidad, precio_hora, descripcion, amenidades, reglas, ubicacion } = q.body;
   const { error } = await sb.from('salones').update({ nombre, capacidad, precio_hora }).eq('id', q.params.id);
   if (error) throw error;
-  await db.collection('perfiles_salon').doc(q.params.id).set({ salon_id: q.params.id, descripcion, amenidades, actualizado_en: new Date().toISOString() }, { merge: true });
+  await db.collection('perfiles_salon').doc(q.params.id).set({ salon_id: q.params.id, descripcion, amenidades, reglas, ubicacion, actualizado_en: new Date().toISOString() }, { merge: true });
   s.json({ ok: true });
 }));
 app.delete('/api/salones/:id', auth, soloAdmin, wrap(async (q, s) => {
@@ -87,13 +89,15 @@ app.post('/api/reservaciones', auth, wrap(async (q, s) => {
   const { data, error } = await sb.from('reservaciones')
     .insert({ usuario_id: q.user.id, salon_id, fecha_inicio, fecha_fin, total: Math.max(horas, 0) * salon.precio_hora }).select().single();
   if (error) return s.status(error.code === '23P01' ? 409 : 400).json({ error: error.code === '23P01' ? 'El salón ya está reservado en ese horario' : error.message });
-  await notify(q.user.id, 'reservacion_creada', data.id, `Reservación en ${salon.nombre} registrada`);
+  await notify(q.user.id, 'reservacion_creada', data.id, `Reservación en ${salon.nombre} registrada`,
+    { salon: salon.nombre, fecha_evento: fecha_inicio, horas, total: data.total });
   s.json(data);
 }));
 app.put('/api/reservaciones/:id', auth, staff, wrap(async (q, s) => {
   const { data, error } = await sb.from('reservaciones').update({ estado: q.body.estado }).eq('id', q.params.id).select().single();
   if (error) throw error;
-  await notify(data.usuario_id, 'estado_actualizado', data.id, `Tu reservación ahora está ${data.estado}`);
+  await notify(data.usuario_id, 'estado_actualizado', data.id, `Tu reservación ahora está ${data.estado}`,
+    { estado_nuevo: data.estado, fecha_evento: data.fecha_inicio });
   s.json(data);
 }));
 app.delete('/api/reservaciones/:id', auth, wrap(async (q, s) => {
